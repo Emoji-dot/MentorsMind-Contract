@@ -470,7 +470,7 @@ pub use staking::{
     compute_early_unstake_penalty, detect_suspicious_pattern, apply_bps_multiplier,
     action_stake, action_unstake, action_claim,
     MIN_STAKING_DURATION_SECS, REWARD_LOCKUP_SECS, MAX_SCALING_DURATION_SECS,
-    REWARD_MULTIPLIER_MIN_BPS, REWARD_MULTIPLIER_MAX_BPS,
+    REWARD_MULTIPLIER_MIN_BPS, REWARD_MULTIPLIER_MAX_BPS, validate_multiplier_bounds,
     EARLY_UNSTAKE_PENALTY_MIN_BPS, EARLY_UNSTAKE_PENALTY_MAX_BPS,
     BASIS_POINTS, PATTERN_DETECTION_WINDOW, SUSPICIOUS_CYCLE_THRESHOLD_SECS,
 };

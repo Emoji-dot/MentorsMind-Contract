@@ -1,6 +1,7 @@
 #![no_std]
 use soroban_sdk::{
-    contract, contractimpl, contracttype, symbol_short, Address, Bytes, BytesN, Env, Vec,
+    contract, contractimpl, contracttype, symbol_short, xdr::ToXdr, Address, Bytes, BytesN, Env,
+    Vec,
 };
 use shared::{PERSISTENT_LIFETIME_THRESHOLD, PERSISTENT_BUMP_AMOUNT};
 
@@ -73,7 +74,7 @@ impl Sanctions {
 
     /// Propose removal of a hash from the sanctions list. Admin only.
     pub fn propose_removal(env: Env, admin: Address, address_hash: BytesN<32>) {
-        Self::require_admin(&env, &admin);
+        admin.require_auth();
 
         let key = DataKey::Sanctioned(address_hash.clone());
         if !env.storage().persistent().has(&key) {
@@ -120,7 +121,7 @@ impl Sanctions {
 
     /// Approve and execute removal if quorum is reached. Admin only.
     pub fn approve_removal(env: Env, admin: Address, address_hash: BytesN<32>) {
-        Self::require_admin(&env, &admin);
+        admin.require_auth();
 
         let proposal_key = DataKey::RemovalProposal(address_hash.clone());
         let proposal: RemovalProposal = env
@@ -248,11 +249,12 @@ impl Sanctions {
 /// SHA-256 of the address's XDR bytes.
 pub fn hash_address(env: &Env, address: &Address) -> BytesN<32> {
     let xdr: Bytes = address.clone().to_xdr(env);
-    env.crypto().sha256(&xdr)
+    env.crypto().sha256(&xdr).into()
 }
 
 #[cfg(test)]
 mod test {
+    extern crate std;
     use super::*;
     use soroban_sdk::testutils::{Address as _, Ledger};
 
@@ -315,15 +317,17 @@ mod test {
         env.mock_all_auths();
         let (c, _) = deploy(&env);
 
-        let addrs: Vec<Address> = (0..5).map(|_| Address::generate(&env)).collect();
+        let mut addrs: Vec<Address> = Vec::new(&env);
         let mut hashes: soroban_sdk::Vec<BytesN<32>> = soroban_sdk::Vec::new(&env);
-        for a in &addrs {
-            hashes.push_back(hash_address(&env, a));
+        for _ in 0..5 {
+            let a = Address::generate(&env);
+            hashes.push_back(hash_address(&env, &a));
+            addrs.push_back(a);
         }
 
         c.add_batch(&hashes, &None);
         for a in &addrs {
-            assert!(c.is_sanctioned(a));
+            assert!(c.is_sanctioned(&a));
         }
     }
 

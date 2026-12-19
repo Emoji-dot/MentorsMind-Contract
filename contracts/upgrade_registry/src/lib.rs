@@ -91,6 +91,8 @@ pub enum Error {
     ObservationWindowClosed = 26,
     /// This signer already voted to roll back this upgrade (#1433).
     AlreadyVoted = 27,
+    /// Claimed WASM hash does not match the supplied WASM bytes.
+    WasmHashMismatch = 28,
 }
 
 // ---------------------------------------------------------------------------
@@ -726,7 +728,7 @@ impl UpgradeRegistryContract {
         env.storage().persistent().set(&vote_key, &true);
 
         let count_key = DataKey::RollbackVotes(contract_name.clone(), upgrade.new_version);
-        let votes: u32 = env.storage().persistent().get(&count_key).unwrap_or(0).saturating_add(1);
+        let votes: u32 = env.storage().persistent().get(&count_key).unwrap_or(0u32).saturating_add(1);
         env.storage().persistent().set(&count_key, &votes);
 
         if votes >= config.threshold {
@@ -1657,7 +1659,7 @@ fn require_upgrade_approvals_cached(
 /// Uses Soroban's SHA-256 facility so an attacker cannot attach a
 /// legitimate-looking hash to unrelated or malicious WASM bytecode.
 pub fn verify_wasm_hash(env: &Env, wasm: &Bytes, claimed_hash: &BytesN<32>) -> Result<(), Error> {
-    let actual = env.crypto().sha256(wasm);
+    let actual: BytesN<32> = env.crypto().sha256(wasm).into();
     if actual != claimed_hash.clone() {
         return Err(Error::WasmHashMismatch);
     }
@@ -2484,7 +2486,7 @@ mod wasm_hash_verification_tests {
     fn accepts_hash_computed_from_wasm() {
         let env = Env::default();
         let wasm = sample_wasm(&env);
-        let actual = env.crypto().sha256(&wasm);
+        let actual: BytesN<32> = env.crypto().sha256(&wasm).into();
         assert_eq!(verify_wasm_hash(&env, &wasm, &actual), Ok(()));
     }
 }

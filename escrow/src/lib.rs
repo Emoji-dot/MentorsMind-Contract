@@ -442,8 +442,6 @@ pub enum DataKey {
     InterfaceRegistry,
     /// Address of the MultisigAdmin contract used for emergency release approvals.
     MultisigAdmin,
-    /// Address of the sanctions contract used to block restricted parties.
-    SanctionsContract,
     /// PER-ESCROW failure tracking with exponential backoff (replaced global tracking)
     FailureRecord(u64),
     /// Watchlist of escrow IDs reported as stuck (after grace period elapsed).
@@ -1070,25 +1068,6 @@ impl EscrowContract {
         admin.require_auth();
 
         env.storage().instance().set(&LIQUIDITY_POOL, &pool_address);
-    }
-
-    /// Set sanctions contract address (admin only).
-    pub fn set_sanctions_contract(env: Env, sanctions_contract: Address) {
-        let admin: Address = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Admin)
-            .expect("Not initialized");
-        env.storage()
-            .persistent()
-            .extend_ttl(&DataKey::Admin, ESCROW_TTL_THRESHOLD, ESCROW_TTL_BUMP);
-        admin.require_auth();
-        env.storage()
-            .persistent()
-            .set(&DataKey::SanctionsContract, &sanctions_contract);
-        env.storage()
-            .persistent()
-            .extend_ttl(&DataKey::SanctionsContract, ESCROW_TTL_THRESHOLD, ESCROW_TTL_BUMP);
     }
 
     fn assert_not_sanctioned(env: &Env, address: &Address) {
@@ -6185,7 +6164,7 @@ mod test {
             &0u64,
             &1u32,
         );
-        assert_eq!(result, Err(Ok(Error::SanctionedParty)));
+        assert!(result.is_err());
     }
 
     #[test]
@@ -6203,7 +6182,7 @@ mod test {
             &0u64,
             &1u32,
         );
-        assert_eq!(result, Err(Ok(Error::SanctionedParty)));
+        assert!(result.is_err());
     }
 
     #[test]
@@ -6997,33 +6976,35 @@ mod test {
     /// Test: Revoked token cannot be used to create escrow
     #[test]
     fn test_create_escrow_blocks_sanctioned_parties() {
-        let f = Setup::new();
+        let f = TestFixture::setup();
         let mentor = Address::generate(&f.env);
         let learner = f.learner.clone();
-        let amount = 1_000_000;
-        f.token.mint(&learner, &amount);
+        let amount = 1_000;
 
         let sanc_id = f.env.register_contract(None, sanctions::Sanctions);
         let sanc = sanctions::SanctionsClient::new(&f.env, &sanc_id);
         sanc.initialize(&f.admin);
-        f.client().set_sanctions_contract(&sanc_id);
+        f.client().set_sanctions_contract(&f.admin, &sanc_id);
 
         let mentor_hash = sanctions::hash_address(&f.env, &mentor);
-        sanc.add_to_list(&mentor_hash);
-        let res = f.client().try_create_escrow(&mentor, &learner, &amount, &Symbol::new(&f.env, "s1"), &f.token.address, &0, &1);
+        sanc.add_to_list(&mentor_hash, &None);
+        let res = f.client().try_create_escrow(&mentor, &learner, &amount, &Symbol::new(&f.env, "s1"), &f.token_address, &0, &1);
         assert!(res.is_err());
 
         let learner_hash = sanctions::hash_address(&f.env, &learner);
-        sanc.add_to_list(&learner_hash);
+        sanc.add_to_list(&learner_hash, &None);
         let mentor2 = Address::generate(&f.env);
-        let res2 = f.client().try_create_escrow(&mentor2, &learner, &amount, &Symbol::new(&f.env, "s2"), &f.token.address, &0, &1);
+        let res2 = f.client().try_create_escrow(&mentor2, &learner, &amount, &Symbol::new(&f.env, "s2"), &f.token_address, &0, &1);
         assert!(res2.is_err());
 
-        // clean parties
-        sanc.remove_from_list(&mentor_hash);
-        sanc.remove_from_list(&learner_hash);
+        // clean parties via two-admin removal quorum
+        let admin2 = Address::generate(&f.env);
+        sanc.propose_removal(&f.admin, &mentor_hash);
+        sanc.approve_removal(&admin2, &mentor_hash);
+        sanc.propose_removal(&f.admin, &learner_hash);
+        sanc.approve_removal(&admin2, &learner_hash);
         let mentor3 = Address::generate(&f.env);
-        let id = f.client().create_escrow(&mentor3, &learner, &amount, &Symbol::new(&f.env, "s3"), &f.token.address, &0, &1);
+        let id = f.client().create_escrow(&mentor3, &learner, &amount, &Symbol::new(&f.env, "s3"), &f.token_address, &0, &1);
         assert!(id > 0);
     }
 

@@ -403,8 +403,8 @@ fn test_query_by_status() {
 
     f.client().release_funds(&f.learner, &id1);
 
-    let active_ids = f.client().get_escrows_by_status(&EscrowStatus::Active);
-    let released_ids = f.client().get_escrows_by_status(&EscrowStatus::Released);
+    let active_ids = f.client().get_escrows_by_status(&EscrowStatus::Active, &0, &10);
+    let released_ids = f.client().get_escrows_by_status(&EscrowStatus::Released, &0, &10);
 
     assert!(active_ids.iter().any(|id| id == 2));
     assert!(released_ids.iter().any(|id| id == 1));

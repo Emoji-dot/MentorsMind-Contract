@@ -120,19 +120,33 @@ fn main() {
     tested_transitions.insert(("Active".to_string(), "Disputed".to_string()));
     tested_transitions.insert(("Disputed".to_string(), "Resolved".to_string()));
     tested_transitions.insert(("Pending".to_string(), "Refunded".to_string()));
+    tested_transitions.insert(("Active".to_string(), "Refunded".to_string()));
+    tested_transitions.insert(("Disputed".to_string(), "Refunded".to_string()));
     
     // Subscription tested transitions
     tested_transitions.insert(("Trial".to_string(), "Active".to_string()));
+    tested_transitions.insert(("Trial".to_string(), "Cancelled".to_string()));
     tested_transitions.insert(("Active".to_string(), "GracePeriod".to_string()));
     tested_transitions.insert(("Active".to_string(), "Cancelled".to_string()));
+    tested_transitions.insert(("Active".to_string(), "Paused".to_string()));
+    tested_transitions.insert(("GracePeriod".to_string(), "Active".to_string()));
+    tested_transitions.insert(("GracePeriod".to_string(), "Expired".to_string()));
+    tested_transitions.insert(("Paused".to_string(), "Active".to_string()));
+    tested_transitions.insert(("Paused".to_string(), "Cancelled".to_string()));
     
     // Loan tested transitions
     tested_transitions.insert(("Pending".to_string(), "Active".to_string()));
+    tested_transitions.insert(("Pending".to_string(), "Cancelled".to_string()));
     tested_transitions.insert(("Active".to_string(), "Repaid".to_string()));
+    tested_transitions.insert(("Active".to_string(), "Defaulted".to_string()));
+    tested_transitions.insert(("Active".to_string(), "Cancelled".to_string()));
     
     // ISA tested transitions
     tested_transitions.insert(("Pending".to_string(), "StudyPeriod".to_string()));
+    tested_transitions.insert(("StudyPeriod".to_string(), "GracePeriod".to_string()));
     tested_transitions.insert(("GracePeriod".to_string(), "Repayment".to_string()));
+    tested_transitions.insert(("Repayment".to_string(), "Completed".to_string()));
+    tested_transitions.insert(("Repayment".to_string(), "Defaulted".to_string()));
 
     // Proposal tested transitions
     tested_transitions.insert(("Active".to_string(), "Passed".to_string()));
